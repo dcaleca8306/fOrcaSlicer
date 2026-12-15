@@ -6898,6 +6898,9 @@ if (is_marlin_flavor)
             optgroup->append_single_option_line("min_layer_height", "printer_extruder_basic_information#extruder-layer-height-limits", extruder_idx);
             optgroup->append_single_option_line("max_layer_height", "printer_extruder_basic_information#extruder-layer-height-limits", extruder_idx);
 
+            optgroup = page->new_optgroup(L("Speed"), L"param_speed");
+            optgroup->append_single_option_line("extruder_speed_factor", "", extruder_idx);
+
             optgroup = page->new_optgroup(L("Position"), L"param_position");
             optgroup->append_single_option_line("extruder_offset", "printer_extruder_basic_information#extruder-offset-position", extruder_idx);
 

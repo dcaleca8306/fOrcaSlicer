@@ -272,6 +272,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
     // Cache the plenty of parameters, which influence the G-code generator only,
     // or they are only notes not influencing the generated G-code.
     static std::unordered_set<std::string> steps_gcode = {
+        // Per-extruder multiplier of the feature speeds, applied by the G-code generator.
+        "extruder_speed_factor",
         // Belt printer G-code axis remap (only affects G-code output, not slicing).
         "gcode_remap_x",
         "gcode_remap_y",

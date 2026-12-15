@@ -1,0 +1,37 @@
+{
+	"type": "machine",
+	"name": "Flashforge Creator 5 Pro Mixed nozzles",
+	"inherits": "Flashforge Creator 5 Pro 0.4 nozzle",
+	"from": "system",
+	"setting_id": "RaCJtjLParQPB1it",
+	"instantiation": "true",
+	"printer_settings_id": "Flashforge Creator 5 Pro Mixed nozzles",
+	"printer_model": "Flashforge Creator 5 Pro",
+	"printer_variant": "0.4",
+	"printer_notes": "Mixed nozzle sizes, one per toolhead. Set each toolhead's nozzle diameter, layer height limits and speed factor under Printer settings > Extruder 1-4 to match what is installed. Print profiles that set line widths in % of the nozzle diameter follow each nozzle.",
+	"nozzle_diameter": [
+		"0.4",
+		"0.4",
+		"0.4",
+		"0.25"
+	],
+	"max_layer_height": [
+		"0.28",
+		"0.28",
+		"0.28",
+		"0.18"
+	],
+	"min_layer_height": [
+		"0.08",
+		"0.08",
+		"0.08",
+		"0.08"
+	],
+	"extruder_speed_factor": [
+		"100%",
+		"100%",
+		"100%",
+		"70%"
+	],
+	"default_print_profile": "0.16mm Mixed nozzles @FF C5P"
+}
