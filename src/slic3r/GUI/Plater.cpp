@@ -21354,6 +21354,18 @@ std::vector<std::string> Plater::export_stl(bool extended, bool selection_only, 
 }*/
 
 namespace {
+// Flashforge firmware checks slice_info.config's printer_model_id against the id its own
+// slicer (Flash Studio) writes, and refuses anything else with E0169 "Printer model mismatch".
+// Our model_id is derived from the bundle and model name, so map it where they differ.
+std::string flashforge_firmware_model_id(const std::string &model_id)
+{
+    static const std::map<std::string, std::string> firmware_ids = {
+        { "flashforge-flashforge-creator-5-pro", "Flashforge-Creator-5-Pro" },
+    };
+    const auto it = firmware_ids.find(model_id);
+    return it == firmware_ids.end() ? model_id : it->second;
+}
+
 std::string get_file_name(const std::string &file_path)
 {
     size_t pos_last_delimiter = file_path.find_last_of("/\\");
@@ -21631,7 +21643,7 @@ int Plater::export_3mf(const boost::filesystem::path& output_path, SaveStrategy 
     if (nozzle_diameter_option)
         nozzle_diameter_str = nozzle_diameter_option->serialize();
 
-    std::string printer_model_id = preset_bundle.printers.get_edited_preset().get_printer_type(&preset_bundle);
+    std::string printer_model_id = flashforge_firmware_model_id(preset_bundle.printers.get_edited_preset().get_printer_type(&preset_bundle));
     // The printer reads slice_info.config and knows only its own catalog ids.
     auto* id_agent = preset_bundle.is_bbl_vendor() ? wxGetApp().getAgent() : nullptr;
 
