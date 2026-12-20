@@ -1134,6 +1134,10 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     bool support_is_organic = support_is_tree && (support_style == smsTreeOrganic || support_style == smsDefault);
     bool support_is_normal_tree = support_is_tree && !support_is_organic;
 
+    toggle_field("support_interface_layer_multiple", support_is_normal_tree && config->opt_int("support_interface_top_layers") > 1, -1,
+                 !support_is_normal_tree ? _L("Select tree support with the Tree Slim, Tree Strong or Tree Hybrid style to edit this setting.") :
+                                           _L("Set at least 2 top interface layers to edit this setting."));
+
     // hide settings that are not used by tree supports
     toggle_line("support_threshold_overlap", !support_is_tree, -1, _L("Threshold overlap is unavailable for tree supports.")); // ORCA: tree supports do not use Threshold Overlap
     // settings specific to normal trees

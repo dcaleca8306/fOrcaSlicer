@@ -7968,6 +7968,21 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionInt(3));
 
+    def = this->add("support_interface_layer_multiple", coInt);
+    def->label = L("Top interface layer multiple");
+    def->category = L("Support");
+    // TRN: The interface is the dense support layers right under the model.
+    def->tooltip = L("Prints the top interface layers at this many times the layer height, every that many layers, "
+                     "so a larger nozzle can print the interface over a model and support made with a smaller one. "
+                     "The topmost interface layer still ends exactly under the model. "
+                     "The combined height must not exceed the interface filament's nozzle maximum layer height. "
+                     "1 prints every interface layer at the normal layer height. Applies to the Tree Slim, Tree Strong and Tree Hybrid styles.");
+    def->sidetext = "×";
+    def->min = 1;
+    def->max = 4;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(1));
+
     def = this->add("support_interface_bottom_layers", coInt);
     def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
     def->label = L("Bottom interface layers");
