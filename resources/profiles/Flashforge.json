@@ -1,7 +1,7 @@
 {
 	"name": "Flashforge",
 	"url": "",
-	"version": "02.04.00.16",
+	"version": "02.04.00.18",
 	"force_update": "0",
 	"description": "Flashforge configurations",
 	"machine_model_list": [
@@ -502,6 +502,10 @@
 		{
 			"name": "0.14mm Standard @Flashforge AD5M Pro 0.25 Nozzle",
 			"sub_path": "process/0.14mm Standard @Flashforge AD5M Pro 0.25 Nozzle.json"
+		},
+		{
+			"name": "0.16mm Mixed nozzles @FF C5P",
+			"sub_path": "process/0.16mm Mixed nozzles @FF C5P.json"
 		},
 		{
 			"name": "0.24mm Draft @FF Adventurer A5 0.4 nozzle",
@@ -3246,6 +3250,10 @@
 		{
 			"name": "Flashforge Guider4 Pro 0.8 HF nozzle",
 			"sub_path": "machine/Flashforge Guider4 Pro 0.8 HF nozzle.json"
+		},
+		{
+			"name": "Flashforge Creator 5 Pro Mixed nozzles",
+			"sub_path": "machine/Flashforge Creator 5 Pro Mixed nozzles.json"
 		}
 	]
 }

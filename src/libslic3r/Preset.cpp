@@ -1361,7 +1361,7 @@ static std::vector<std::string> s_Preset_print_options{
     "print_extruder_variant",
     "independent_support_layer_height",
     "support_angle",
-    "support_interface_top_layers",
+    "support_interface_top_layers", "support_interface_layer_multiple",
     "support_interface_bottom_layers",
     "support_interface_pattern",
     "support_interface_spacing",

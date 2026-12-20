@@ -6079,6 +6079,19 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloats { 0. });
 
+    def = this->add("extruder_speed_factor", coPercents);
+    def->label = L("Speed factor");
+    def->full_label = L("Extruder speed factor");
+    def->tooltip = L("Scales every feature speed printed by this extruder, including first layer, overhang and bridge speeds. "
+                     "Use it when the extruders carry different nozzle sizes, e.g. slow a fine nozzle down for detail "
+                     "while a large nozzle keeps the process speeds. 100% keeps the speeds of the process profile. "
+                     "Not applied during calibration prints.");
+    def->sidetext = "%";
+    def->min = 1;
+    def->max = 500;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercents { 100 });
+
     def = this->add("max_volumetric_extrusion_rate_slope", coFloat);
     def->label = L("Extrusion rate smoothing");
     def->tooltip = L("This parameter smooths out sudden extrusion rate changes that happen when " 
@@ -7955,6 +7968,21 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionInt(3));
 
+    def = this->add("support_interface_layer_multiple", coInt);
+    def->label = L("Top interface layer multiple");
+    def->category = L("Support");
+    // TRN: The interface is the dense support layers right under the model.
+    def->tooltip = L("Prints the top interface layers at this many times the layer height, every that many layers, "
+                     "so a larger nozzle can print the interface over a model and support made with a smaller one. "
+                     "The topmost interface layer still ends exactly under the model. "
+                     "The combined height must not exceed the interface filament's nozzle maximum layer height. "
+                     "1 prints every interface layer at the normal layer height. Applies to the Tree Slim, Tree Strong and Tree Hybrid styles.");
+    def->sidetext = "×";
+    def->min = 1;
+    def->max = 4;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(1));
+
     def = this->add("support_interface_bottom_layers", coInt);
     def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
     def->label = L("Bottom interface layers");
@@ -9457,6 +9485,7 @@ void PrintConfigDef::init_extruder_option_keys()
         "extruder_colour",
         "extruder_offset",
         "extruder_printable_height",
+        "extruder_speed_factor",
         "extruder_type",
         "long_retractions_when_cut",
         "max_layer_height",
@@ -10711,6 +10740,7 @@ std::set<std::string> printer_extruder_options = {
     "extruder_printable_height",
     "min_layer_height",
     "max_layer_height",
+    "extruder_speed_factor",
     "extruder_max_nozzle_count"     // Per-extruder max (sub-)nozzle count
 };
 

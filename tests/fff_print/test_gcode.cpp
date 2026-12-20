@@ -1373,3 +1373,53 @@ TEST_CASE("First-layer bounds survive replay and assignment but not reset", "[GC
     moved.reset();
     CHECK_FALSE(moved.first_layer_print_bbox.has_value());
 }
+
+// A toolchanger carrying different nozzle sizes slows the fine nozzle down with its extruder's
+// speed factor, while the features printed by the other extruder keep the process speeds.
+TEST_CASE("An extruder's speed factor scales the speeds of the features it prints", "[GCode]")
+{
+    const double wall_factor = GENERATE(100., 50.);
+    const double speed       = 60.;
+    DynamicPrintConfig config = Test::multifilament_config(2, {
+        {"nozzle_diameter", "0.4,0.4"},
+        {"printer_extruder_id", "1,2"},
+        {"printer_extruder_variant", "Direct Drive Standard,Direct Drive Standard"},
+        {"extruder_printable_height", "0,0"},
+        {"filament_self_index", "1,2"},
+        {"single_extruder_multi_material", 0},
+        {"enable_prime_tower", 0},
+        {"skirt_loops", 0},
+        {"brim_type", "no_brim"},
+        {"enable_volumetric_speeds", 0},
+        {"filament_max_volumetric_speed", "100,100"},
+        {"slow_down_for_layer_cooling", "0,0"},
+        {"slow_down_layers", 0},
+        {"enable_arc_fitting", 0},
+        {"layer_height", layer_height},
+        {"initial_layer_print_height", layer_height},
+        {"outer_wall_speed", speed},
+        {"inner_wall_speed", speed},
+        {"sparse_infill_speed", speed},
+        // Walls on the second extruder, sparse infill on the first.
+        {"outer_wall_filament_id", 2},
+        {"inner_wall_filament_id", 2},
+        {"sparse_infill_filament_id", 1},
+        {"internal_solid_filament_id", 1},
+        {"top_surface_filament_id", 1},
+        {"bottom_surface_filament_id", 1},
+    });
+    config.option<ConfigOptionPercents>("extruder_speed_factor", true)->values = {100., wall_factor};
+    Test::size_flush_to_nozzles(config);
+    const std::string gcode = Test::slice({Test::cube(20.)}, config);
+
+    DYNAMIC_SECTION("wall extruder at " << wall_factor << "%") {
+        const auto walls  = role_speeds_and_flows(gcode, "Outer wall");
+        const auto infill = role_speeds_and_flows(gcode, "Sparse infill");
+        REQUIRE_FALSE(walls.empty());
+        REQUIRE_FALSE(infill.empty());
+        for (const auto &[move_speed, flow] : walls)
+            CHECK_THAT(move_speed, Catch::Matchers::WithinAbs(speed * wall_factor / 100., 0.1));
+        for (const auto &[move_speed, flow] : infill)
+            CHECK_THAT(move_speed, Catch::Matchers::WithinAbs(speed, 0.1));
+    }
+}

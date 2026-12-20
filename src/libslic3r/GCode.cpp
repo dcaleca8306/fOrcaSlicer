@@ -9470,9 +9470,22 @@ double GCode::feature_speed(double speed, const ConfigOptionFloatsOrPercentsNull
 {
     // Orca: calibrations set linear speeds, and a path that extrudes nothing has no flow to divide by.
     if (!m_config.enable_volumetric_speeds || m_print->calib_mode() != CalibMode::Calib_None || mm3_per_mm <= 0.)
-        return speed;
+        return speed * extruder_speed_factor();
     const double max_volumetric_speed = FILAMENT_CONFIG(filament_max_volumetric_speed);
-    return volumetric_flow.get_at(get_nozzle_config_index(m_writer.filament()->id())).get_abs_value(max_volumetric_speed) / mm3_per_mm;
+    return volumetric_flow.get_at(get_nozzle_config_index(m_writer.filament()->id())).get_abs_value(max_volumetric_speed) / mm3_per_mm *
+           extruder_speed_factor();
+}
+
+double GCode::extruder_speed_factor() const
+{
+    // Calibration prints set their own speeds; leave them alone.
+    if (m_print->calib_mode() != CalibMode::Calib_None)
+        return 1.;
+    // Same extruder column as nozzle_diameter_for_filament(): BBL printers map filaments to extruders
+    // through filament_map, other multi-extruder printers print filament N with extruder N.
+    const Extruder *filament = m_writer.filament();
+    const size_t    extruder = m_print->is_BBL_printer() ? filament->extruder_id() : filament->id();
+    return m_config.extruder_speed_factor.get_at(extruder) / 100.;
 }
 
 double GCode::volumetric_speed_limit(ExtrusionRole role) const

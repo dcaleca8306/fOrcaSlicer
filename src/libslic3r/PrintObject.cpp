@@ -1632,6 +1632,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "support_filament"
             || opt_key == "support_line_width"
             || opt_key == "support_interface_top_layers"
+            || opt_key == "support_interface_layer_multiple"
             || opt_key == "support_interface_bottom_layers"
             || opt_key == "support_interface_pattern"
             || opt_key == "support_interface_loop_pattern"

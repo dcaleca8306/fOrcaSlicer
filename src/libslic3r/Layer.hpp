@@ -347,6 +347,9 @@ protected:
     ExPolygons                                roof_1st_layer; // the layer just below roof. When working with PolySupport, this layer should be printed with regular material
     ExPolygons                                floor_areas;
     ExPolygons                                roof_gap_areas; // the areas in the gap between support roof and overhang
+    // Orca: top interface areas that are printed with the support layer above at the combined height
+    // of both layers (support_interface_layer_multiple). They are not part of area_groups.
+    ExPolygons                                deferred_roof_areas;
     enum AreaType { BaseType = 0, RoofType = 1, FloorType = 2, Roof1stLayer = 3 };
     struct AreaGroup
     {

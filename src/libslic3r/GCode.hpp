@@ -1025,6 +1025,8 @@ protected:
     double extrusion_mm3_per_mm(const ExtrusionPath &path, bool on_first_layer) const;
     // Feed rate of a feature: its linear `speed`, or with volumetric speeds its flow divided by `mm3_per_mm`.
     double feature_speed(double speed, const ConfigOptionFloatsOrPercentsNullable &volumetric_flow, double mm3_per_mm) const;
+    // extruder_speed_factor of the extruder printing the current filament, as a ratio (1. = 100%).
+    double extruder_speed_factor() const;
     // Max flow in mm³/s of a path with this role, 0 for no limit.
     double volumetric_speed_limit(ExtrusionRole role) const;
     bool _needSAFC(const ExtrusionPath &path);
