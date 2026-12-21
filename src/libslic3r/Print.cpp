@@ -2299,6 +2299,27 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                  "standby_temperature_delta");
     }
 
+    // Report the support layer multiple, which auto (0) works out from the support nozzle.
+    for (const PrintObject *object : m_objects) {
+        const PrintObjectConfig &config = object->config();
+        if (! config.enable_support.value || config.support_layer_multiple.value == 1)
+            continue;
+        const bool tree_with_layers = is_tree(config.support_type.value) &&
+            (config.support_style.value == smsTreeSlim || config.support_style.value == smsTreeStrong || config.support_style.value == smsTreeHybrid);
+        if (! tree_with_layers) {
+            warn(L("\"Support layer multiple\" only applies to tree supports in the Slim, Strong or Hybrid style. "
+                   "This support prints on every object layer."), "support_layer_multiple", object);
+            continue;
+        }
+        const size_t multiple = resolve_support_layer_multiple(m_config, config, this->is_BBL_printer());
+        if (multiple > 1)
+            warn((boost::format(L("Support prints every %1% layers at %2% mm, with extruder %3% (%4% mm nozzle); "
+                                  "its top interface layers keep the object's %5% mm.")) %
+                  multiple % (multiple * config.layer_height.value) % (config.support_filament.value > 0 ? config.support_filament.value : 1) %
+                  nozzle_diameter_for_filament(m_config, config.support_filament.value, this->is_BBL_printer()) % config.layer_height.value).str(),
+                 "support_layer_multiple", object);
+    }
+
     // Orca: on a printer that addresses a filament slot as a physical tool, a used slot past the
     // configured tool count can emit a tool the machine does not have. Warn without blocking.
     // Bambu Lab and single-extruder multi-material printers map several filaments onto a nozzle.

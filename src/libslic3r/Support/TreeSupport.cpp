@@ -3596,11 +3596,62 @@ void TreeSupport::smooth_nodes()
     }
 }
 
+std::vector<LayerHeightData> group_support_layers(const std::vector<std::pair<coordf_t, coordf_t>> &obj_layers,
+                                                  const std::vector<bool> &keep, size_t multiple, coordf_t max_height)
+{
+    std::vector<LayerHeightData> out;
+    for (size_t i = 0; i < obj_layers.size();) {
+        size_t   last   = i;
+        coordf_t height = obj_layers[i].second;
+        if (! keep[i])
+            while (last + 1 < obj_layers.size() && last + 1 - i < multiple && ! keep[last + 1] &&
+                   height + obj_layers[last + 1].second <= max_height + EPSILON)
+                height += obj_layers[++ last].second;
+        // As for independent support layers, a support layer is matched with the object layer at its middle height.
+        size_t middle = i;
+        while (middle < last && obj_layers[middle].first < obj_layers[last].first - height / 2)
+            ++ middle;
+        out.emplace_back(obj_layers[last].first, height, middle);
+        i = last + 1;
+    }
+    return out;
+}
+
 std::vector<LayerHeightData> TreeSupport::plan_layer_heights()
 {
     std::vector<LayerHeightData> layer_heights;
     std::map<coordf_t, coordf_t> z_heights; // print_z:height
-    if (!m_support_params.independent_layer_height) {
+    const size_t layer_multiple = resolve_support_layer_multiple(m_object->print()->config(), m_object->config(), m_object->print()->is_BBL_printer());
+    if (layer_multiple > 1) {
+        // Support on every layer_multiple-th object layer, aligned with the object layers: the first layer, the contact
+        // layers and the top interface layers below them keep the object's layer height.
+        std::vector<std::pair<coordf_t, coordf_t>> obj_layers;
+        obj_layers.reserve(m_object->layer_count());
+        for (const Layer *l : m_object->layers())
+            obj_layers.emplace_back(l->print_z, l->height);
+        std::vector<bool> keep(obj_layers.size(), false);
+        if (! keep.empty())
+            keep.front() = true;
+        const size_t interface_layers = m_support_params.num_top_interface_layers;
+        for (const std::vector<SupportNode*> &nodes : contact_nodes) {
+            if (nodes.empty())
+                continue;
+            const coordf_t print_z = nodes.front()->print_z;
+            auto it = std::min_element(obj_layers.begin(), obj_layers.end(), [print_z](const auto &a, const auto &b) {
+                return std::abs(a.first - print_z) < std::abs(b.first - print_z);
+            });
+            if (it == obj_layers.end())
+                continue;
+            const size_t contact = size_t(it - obj_layers.begin());
+            for (size_t k = 0; k <= interface_layers && k <= contact; ++ k)
+                keep[contact - k] = true;
+        }
+        const coordf_t layer_height = m_object->config().layer_height.value;
+        coordf_t       max_height   = layer_multiple * layer_height;
+        if (m_slicing_params.max_suport_layer_height > 0.)
+            max_height = std::min(max_height, m_slicing_params.max_suport_layer_height);
+        layer_heights = group_support_layers(obj_layers, keep, layer_multiple, std::max(max_height, layer_height));
+    } else if (!m_support_params.independent_layer_height) {
         layer_heights.resize(m_object->layer_count());
         for (int layer_nr = 0; layer_nr < m_object->layer_count(); layer_nr++) {
             z_heights[m_object->get_layer(layer_nr)->print_z] = m_object->get_layer(layer_nr)->height;

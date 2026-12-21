@@ -27,6 +27,7 @@
 #include "libslic3r/ExtrusionEntityCollection.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Print.hpp"
+#include "libslic3r/Support/TreeSupport.hpp"
 
 using namespace Slic3r::Test;
 using namespace Slic3r;
@@ -468,4 +469,94 @@ TEST_CASE("Hybrid tree support first layer expansion stays on the bed", "[TreeSu
     // Without the expansion the support stops near the ledge's edge at 54 mm, so this shows the expansion ran.
     REQUIRE(max_x > 55.);
     CHECK(max_x <= bed_max_x);
+}
+
+TEST_CASE("Support layers group object layers up to the multiple and keep the marked layers fine", "[TreeSupport]")
+{
+    // Ten 0.1 mm object layers; the first layer, a contact layer at index 8 and its interface layer at 7 are kept.
+    std::vector<std::pair<coordf_t, coordf_t>> obj_layers;
+    for (int i = 1; i <= 10; ++ i)
+        obj_layers.emplace_back(0.1 * i, 0.1);
+    std::vector<bool> keep(10, false);
+    keep[0] = keep[7] = keep[8] = true;
+
+    const std::vector<LayerHeightData> layers = group_support_layers(obj_layers, keep, 2, 0.2 + EPSILON);
+    const std::vector<std::pair<double, double>> expected { {0.1, 0.1}, {0.3, 0.2}, {0.5, 0.2}, {0.7, 0.2}, {0.8, 0.1}, {0.9, 0.1}, {1.0, 0.1} };
+    REQUIRE(layers.size() == expected.size());
+    for (size_t i = 0; i < expected.size(); ++ i) {
+        CAPTURE(i);
+        CHECK_THAT(layers[i].print_z, Catch::Matchers::WithinAbs(expected[i].first, 1e-9));
+        CHECK_THAT(layers[i].height, Catch::Matchers::WithinAbs(expected[i].second, 1e-9));
+    }
+}
+
+TEST_CASE("A support layer group never grows past the maximum height", "[TreeSupport]")
+{
+    std::vector<std::pair<coordf_t, coordf_t>> obj_layers;
+    for (int i = 1; i <= 6; ++ i)
+        obj_layers.emplace_back(0.1 * i, 0.1);
+    const std::vector<LayerHeightData> layers = group_support_layers(obj_layers, std::vector<bool>(6, false), 4, 0.25);
+    for (const LayerHeightData &layer : layers)
+        CHECK(layer.height <= 0.25);
+    CHECK(layers.size() == 3); // 0.2 mm groups
+}
+
+TEST_CASE("Auto support layer multiple follows the support nozzle", "[TreeSupport]")
+{
+    const auto [nozzles, max_layers, layer_height, multiple] = GENERATE(table<std::string, std::string, double, size_t>({
+        {"0.25,0.4", "0.18,0.28", 0.08, 2}, // 0.20 mm target / 0.08 mm
+        {"0.25,0.4", "0.18,0.28", 0.10, 2},
+        {"0.25,0.6", "0.18,0.42", 0.08, 3}, // 0.30 mm target
+        {"0.25,0.4", "0.18,0.12", 0.08, 1}, // the support head's maximum layer height wins
+        {"0.4,0.4",  "0.28,0.28", 0.20, 1},
+    }));
+    INFO(nozzles << " " << max_layers << " " << layer_height);
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        { "nozzle_diameter",        nozzles },
+        { "max_layer_height",       max_layers },
+        { "layer_height",           layer_height },
+        { "support_filament",       2 },
+        { "support_layer_multiple", 0 },
+    });
+    PrintConfig       print_config;
+    PrintObjectConfig object_config;
+    print_config.apply(config, true);
+    object_config.apply(config, true);
+    CHECK(resolve_support_layer_multiple(print_config, object_config, false) == multiple);
+}
+
+TEST_CASE("Tree support prints every Nth object layer, aligned with the object", "[TreeSupport]")
+{
+    const double upper_bottom = 16.; // two_tier_mesh()
+    Slic3r::Print print;
+    slice_with_tree_support(two_tier_mesh(), print, "tree_slim", 30, 0, 0, {
+        { "layer_height",                 0.1 },
+        { "initial_layer_print_height",   0.2 },
+        { "support_layer_multiple",       2 },
+        { "support_interface_top_layers", 2 },
+    });
+    const PrintObject &object = *print.objects().front();
+    std::vector<double> object_zs;
+    for (const Layer *layer : object.layers())
+        object_zs.push_back(layer->print_z);
+
+    size_t double_layers = 0;
+    for (const SupportLayer *layer : object.support_layers()) {
+        if (layer->print_z <= 0 || layer->height <= 0)
+            continue;
+        CAPTURE(layer->print_z, layer->height);
+        // Every support layer ends on an object layer.
+        CHECK(std::any_of(object_zs.begin(), object_zs.end(), [layer](double z) { return std::abs(z - layer->print_z) < EPSILON; }));
+        CHECK(layer->height <= 0.2 + EPSILON);
+        if (layer->height > 0.15)
+            ++ double_layers;
+        // The interface layers just under the upper plate keep the object's layer height.
+        bool has_interface = false;
+        for (const ExtrusionEntity *entity : layer->support_fills.flatten().entities)
+            has_interface |= entity->role() == erSupportMaterialInterface;
+        if (has_interface && layer->print_z > upper_bottom - 1.)
+            CHECK(layer->height < 0.15);
+    }
+    CHECK(double_layers > 30); // the column of support from the lower plate up to about 15.5 mm
 }

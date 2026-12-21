@@ -1376,6 +1376,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionBool,                support_interface_loop_pattern))
     ((ConfigOptionInt,                 support_interface_filament))
     ((ConfigOptionInt,                 support_interface_top_layers))
+    ((ConfigOptionInt,                 support_layer_multiple))
     ((ConfigOptionInt,                 support_interface_bottom_layers))
     // Spacing between interface lines (the hatching distance). Set zero to get a solid interface.
     ((ConfigOptionFloat,               support_interface_spacing))
@@ -2854,6 +2855,10 @@ size_t extruder_index_for_filament(const PrintConfig& config, int filament_id, b
 // (a percentage of its nozzle) when set, otherwise the configured process width.
 ConfigOptionFloatOrPercent extruder_line_width_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer,
                                                             const ConfigOptionFloatOrPercent& configured);
+
+// The support layer multiple to print with: support_layer_multiple, or for 0 (auto) the number of object
+// layers that make up about half the support nozzle's diameter, within its maximum layer height. At least 1.
+size_t resolve_support_layer_multiple(const PrintConfig &print_config, const PrintObjectConfig &object_config, bool is_bbl_printer);
 
 // Values that suit a nozzle of the given diameter on a toolchanger head, used to fill an
 // extruder's settings when its nozzle changes.

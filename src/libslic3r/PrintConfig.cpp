@@ -167,6 +167,21 @@ ConfigOptionFloatOrPercent extruder_line_width_for_filament(const PrintConfig& c
     return percent > 0. ? ConfigOptionFloatOrPercent(percent, true) : configured;
 }
 
+size_t resolve_support_layer_multiple(const PrintConfig &print_config, const PrintObjectConfig &object_config, bool is_bbl_printer)
+{
+    if (object_config.support_layer_multiple.value > 0)
+        return size_t(object_config.support_layer_multiple.value);
+    const double layer_height = object_config.layer_height.value;
+    if (layer_height <= EPSILON)
+        return 1;
+    const int    support_filament = object_config.support_filament.value;
+    const double nozzle           = nozzle_diameter_for_filament(print_config, support_filament, is_bbl_printer);
+    const size_t extruder         = extruder_index_for_filament(print_config, support_filament, is_bbl_printer);
+    const double max_layer        = print_config.max_layer_height.get_at(extruder) > 0. ? print_config.max_layer_height.get_at(extruder) : 0.75 * nozzle;
+    const double target           = std::min(0.5 * nozzle, max_layer);
+    return std::max<size_t>(1, size_t(std::floor(target / layer_height + EPSILON)));
+}
+
 RecommendedNozzleSettings recommended_nozzle_settings(double d)
 {
     auto round_to = [](double v, double step) { return std::round(v / step) * step; };
@@ -8162,6 +8177,22 @@ void PrintConfigDef::init_fff_params()
 
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionEnum<SupportMaterialStyle>(smsDefault));
+
+    def = this->add("support_layer_multiple", coInt);
+    def->label = L("Support layer multiple");
+    def->category = L("Support");
+    def->tooltip = L("Print the support every this many object layers, at that many times the layer height, so a support "
+                     "extruder with a larger nozzle prints at a layer height that suits it while the object keeps its fine layers. "
+                     "The support layers stay aligned with the object layers, so this works with the prime tower. The support "
+                     "interface layers under the object keep the object's layer height. "
+                     "0 picks the multiple from the support extruder's nozzle: about half its diameter divided by the layer height, "
+                     "within the extruder's maximum layer height. 1 prints the support on every object layer. "
+                     "For tree supports other than Organic.");
+    def->sidetext = L("layers");
+    def->min = 0;
+    def->max = 8;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(1));
 
     def = this->add("independent_support_layer_height", coBool);
     def->label = L("Independent support layer height");

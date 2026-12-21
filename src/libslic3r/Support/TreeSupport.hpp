@@ -50,6 +50,14 @@ struct LayerHeightData
     }
 };
 
+// Support layers that each cover up to `multiple` consecutive object layers and end on an object layer, so
+// the support stays in step with the object. An object layer marked in `keep` (the first layer, contact and
+// top interface layers) gets a support layer of its own; a group stops before it, and never grows past
+// `max_height`. obj_layers holds each object layer's (print_z, height); each support layer is matched with the
+// object layer at its middle height.
+std::vector<LayerHeightData> group_support_layers(const std::vector<std::pair<coordf_t, coordf_t>> &obj_layers,
+                                                  const std::vector<bool> &keep, size_t multiple, coordf_t max_height);
+
 enum TreeNodeType {
     eCircle,
     eSquare,
