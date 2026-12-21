@@ -2217,15 +2217,18 @@ void TreeSupport::draw_circles()
         int(m_support_params.num_top_base_interface_layers),
         top_interface_layers > 0 ? int(top_interface_layers) - 1 : 0);
     const size_t bottom_interface_layers = number_of_support_interface_bottom_layers(config);
-    const double nozzle_diameter = m_object->print()->config().nozzle_diameter.get_at(0);
-    const coordf_t line_width = config.get_abs_value("support_line_width", nozzle_diameter);
+    // The support base is printed by support_filament's extruder: its nozzle and its line width.
+    const bool         is_bbl          = print->is_BBL_printer();
+    const double       nozzle_diameter = nozzle_diameter_for_filament(print_config, config.support_filament, is_bbl);
+    const coordf_t line_width = extruder_line_width_for_filament(print_config, config.support_filament, is_bbl, config.support_line_width)
+                                    .get_abs_value(nozzle_diameter);
     const coordf_t line_width_scaled           = scale_(line_width);
     const bool with_lightning_infill = m_support_params.base_fill_pattern == ipLightning;
     coordf_t support_extrusion_width = m_support_params.support_extrusion_width;
     const float tree_brim_width = config.tree_support_brim_width.value;
     // Reinforce branches moving more than half a support-line width between layers.
     // Square the threshold for comparison with the squared XY movement below.
-    const double max_move_sq = sqr(double(scale_(m_object_config->support_line_width / 2)));
+    const double max_move_sq = sqr(double(scale_(line_width / 2)));
     // Belt floor: the first object layer is not on a flat bed — it rests on the
     // tilted, moving belt. So the first-object-layer adhesion features (the tree
     // support brim, the hybrid first-layer base expansion) must be suppressed:

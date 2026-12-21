@@ -633,6 +633,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             osteps.emplace_back(posSimplifySupportPath);
         } else if (
                opt_key == "initial_layer_line_width"
+            || opt_key == "extruder_line_width"
             || opt_key == "min_layer_height"
             || opt_key == "max_layer_height"
             //|| opt_key == "resolution"
@@ -2237,6 +2238,61 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 
     if (extruders.empty())
         return { L("No extrusions under current settings.") };
+
+    // Toolchanger checks: settings that are easy to get wrong when the heads carry different nozzles.
+    if (extruders.size() > 1 && ! m_config.single_extruder_multi_material.value) {
+        for (unsigned int extruder : extruders)
+            if (m_config.retract_restart_extra_toolchange.get_at(extruder) < 0.) {
+                warn((boost::format(L("Extruder %1% has a negative \"Extra length on restart (Toolchange)\", so it starts printing short "
+                                 "of filament after every tool change. This often under-extrudes the first lines after a swap. "
+                                 "Set it to 0 or more in Printer settings > Extruder %1%.")) % (extruder + 1)).str(),
+                     "retract_restart_extra_toolchange");
+                break;
+            }
+
+        bool mixed_nozzles = false;
+        for (unsigned int extruder : extruders)
+            mixed_nozzles |= std::abs(m_config.nozzle_diameter.get_at(extruder) - m_config.nozzle_diameter.get_at(extruders.front())) > EPSILON;
+        if (mixed_nozzles) {
+            const PrintObjectConfig &object_config = m_default_object_config;
+            const PrintRegionConfig &region_config = m_default_region_config;
+            const bool absolute_widths =
+                (object_config.line_width.value > 0 && ! object_config.line_width.percent) ||
+                (object_config.support_line_width.value > 0 && ! object_config.support_line_width.percent) ||
+                (region_config.outer_wall_line_width.value > 0 && ! region_config.outer_wall_line_width.percent) ||
+                (region_config.inner_wall_line_width.value > 0 && ! region_config.inner_wall_line_width.percent) ||
+                (region_config.sparse_infill_line_width.value > 0 && ! region_config.sparse_infill_line_width.percent) ||
+                (region_config.internal_solid_infill_line_width.value > 0 && ! region_config.internal_solid_infill_line_width.percent) ||
+                (region_config.top_surface_line_width.value > 0 && ! region_config.top_surface_line_width.percent);
+            if (absolute_widths)
+                for (unsigned int extruder : extruders)
+                    if (m_config.extruder_line_width.get_at(extruder) <= 0.) {
+                        warn((boost::format(L("The extruders in use have different nozzle sizes, but the process sets line widths in mm, "
+                                         "so extruder %1% (%2% mm nozzle) prints with widths meant for another nozzle. "
+                                         "Set \"Line width\" in Printer settings > Extruder %1%, or use percentages in the process.")) % (extruder + 1) % m_config.nozzle_diameter.get_at(extruder)).str(),
+                             "extruder_line_width");
+                        break;
+                    }
+
+            const double layer_height = m_default_object_config.layer_height.value;
+            for (unsigned int extruder : extruders) {
+                const double max_layer = m_config.max_layer_height.get_at(extruder) > 0. ?
+                                             m_config.max_layer_height.get_at(extruder) :
+                                             0.75 * m_config.nozzle_diameter.get_at(extruder);
+                if (layer_height > max_layer + EPSILON) {
+                    warn((boost::format(L("The layer height (%1% mm) is above the maximum of extruder %2% (%3% mm), "
+                                     "so its %4% mm nozzle may under-extrude. Lower the layer height or print those features with another extruder.")) % layer_height % (extruder + 1) % max_layer % m_config.nozzle_diameter.get_at(extruder)).str(),
+                         "layer_height");
+                    break;
+                }
+            }
+        }
+
+        if (m_config.ooze_prevention.value && m_config.standby_temperature_delta.value < -40)
+            warn((boost::format(L("Ooze prevention drops idle extruders by %1%°C. When the heads swap often, they may not reheat in time "
+                             "and print cold or dry. Try a smaller drop, such as -30°C.")) % (-m_config.standby_temperature_delta.value)).str(),
+                 "standby_temperature_delta");
+    }
 
     // Orca: on a printer that addresses a filament slot as a physical tool, a used slot past the
     // configured tool count can emit a tool the machine does not have. Warn without blocking.

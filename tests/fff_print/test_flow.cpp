@@ -13,6 +13,9 @@
 
 #include "libslic3r/Config.hpp"
 #include "libslic3r/Flow.hpp"
+#include "libslic3r/Model.hpp"
+#include "libslic3r/Print.hpp"
+#include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/libslic3r.h"
 
 using namespace Slic3r;
@@ -105,4 +108,86 @@ TEST_CASE("A flow ratio scales the cross-section of a line", "[Flow][Regression]
     const Flow flow(width, 0.2f, 0.2f);
 
     CHECK_THAT(flow.with_flow_ratio(ratio).mm3_per_mm(), Catch::Matchers::WithinRel(ratio * flow.mm3_per_mm(), 1e-4));
+}
+
+namespace {
+
+// A two-head toolchanger: a 0.4 mm nozzle on extruder 1 and a 0.6 mm nozzle on extruder 2, whose walls and
+// supports print on extruder 2. The process line widths are in mm, sized for the 0.4 mm nozzle.
+DynamicPrintConfig two_nozzle_config(const std::string &extruder_line_width)
+{
+    DynamicPrintConfig config = Test::multifilament_config(2, {
+        {"nozzle_diameter", "0.4,0.6"},
+        {"printer_extruder_id", "1,2"},
+        {"printer_extruder_variant", "Direct Drive Standard,Direct Drive Standard"},
+        {"extruder_printable_height", "0,0"},
+        {"filament_self_index", "1,2"},
+        {"single_extruder_multi_material", 0},
+        {"enable_prime_tower", 0},
+        {"layer_height", 0.2},
+        {"initial_layer_print_height", 0.2},
+        {"outer_wall_line_width", "0.42"},
+        {"support_line_width", "0.42"},
+        {"outer_wall_filament_id", 2},
+        {"support_filament", 2},
+        {"support_interface_filament", 2},
+        {"enable_support", 1},
+    });
+    config.set_deserialize_strict({{"extruder_line_width", extruder_line_width}});
+    Test::size_flush_to_nozzles(config);
+    return config;
+}
+
+} // namespace
+
+TEST_CASE("An extruder's line width replaces the process width for the features it prints", "[Flow]")
+{
+    const auto [extruder_line_width, expected_width] = GENERATE(table<std::string, float>({
+        {"0%,0%", 0.42f},    // unset: the process width, in mm
+        {"0%,100%", 0.6f},   // 100% of extruder 2's 0.6 mm nozzle
+        {"100%,0%", 0.42f},  // extruder 1's width doesn't touch extruder 2's features
+    }));
+    INFO(extruder_line_width);
+    Print print;
+    Model model;
+    Test::init_print({Test::cube(20)}, print, model, two_nozzle_config(extruder_line_width));
+    const PrintObject &object = *print.objects().front();
+
+    CHECK_THAT(object.printing_region(0).flow(object, frExternalPerimeter, 0.2, false).width(),
+               Catch::Matchers::WithinAbs(expected_width, 1e-4));
+    CHECK_THAT(support_material_flow(&object, 0.2f).width(), Catch::Matchers::WithinAbs(expected_width, 1e-4));
+    CHECK_THAT(support_material_interface_flow(&object, 0.2f).width(), Catch::Matchers::WithinAbs(expected_width, 1e-4));
+}
+
+TEST_CASE("The first layer keeps the process's first layer line width", "[Flow]")
+{
+    DynamicPrintConfig config = two_nozzle_config("0%,100%");
+    config.set_deserialize_strict({{"initial_layer_line_width", "0.5"}});
+    Print print;
+    Model model;
+    Test::init_print({Test::cube(20)}, print, model, config);
+    const PrintObject &object = *print.objects().front();
+
+    CHECK_THAT(object.printing_region(0).flow(object, frExternalPerimeter, 0.2, true).width(), Catch::Matchers::WithinAbs(0.5, 1e-4));
+    CHECK_THAT(support_material_1st_layer_flow(&object, 0.2f).width(), Catch::Matchers::WithinAbs(0.5, 1e-4));
+}
+
+TEST_CASE("Recommended nozzle settings scale with the nozzle diameter", "[Flow]")
+{
+    const auto [diameter, width, speed, min_layer, max_layer, restart] = GENERATE(table<double, double, double, double, double, double>({
+        {0.25, 110., 70., 0.05, 0.19, 0.25},
+        {0.4, 105., 100., 0.08, 0.30, 0.40},
+        {0.6, 105., 100., 0.12, 0.45, 0.60},
+        {0.8, 105., 80., 0.16, 0.60, 0.80},
+    }));
+    INFO(diameter);
+    const RecommendedNozzleSettings rec = recommended_nozzle_settings(diameter);
+    CHECK_THAT(rec.line_width_percent, Catch::Matchers::WithinAbs(width, 1e-9));
+    CHECK_THAT(rec.speed_factor_percent, Catch::Matchers::WithinAbs(speed, 1e-9));
+    CHECK_THAT(rec.min_layer_height, Catch::Matchers::WithinAbs(min_layer, 1e-9));
+    CHECK_THAT(rec.max_layer_height, Catch::Matchers::WithinAbs(max_layer, 1e-9));
+    CHECK_THAT(rec.toolchange_restart_extra, Catch::Matchers::WithinAbs(restart, 1e-9));
+    // The range must hold the layer heights the nozzle is normally sliced at: half its diameter.
+    CHECK(rec.min_layer_height < diameter / 2);
+    CHECK(rec.max_layer_height > diameter / 2);
 }

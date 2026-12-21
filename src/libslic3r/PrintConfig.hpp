@@ -2132,6 +2132,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloats,               fan_max_speed))
     ((ConfigOptionFloats,             max_layer_height))
     ((ConfigOptionPercents,           extruder_speed_factor))
+    ((ConfigOptionPercents,           extruder_line_width))
     ((ConfigOptionFloats,               fan_min_speed))
     ((ConfigOptionFloats,             min_layer_height))
     ((ConfigOptionFloat,              printable_height))
@@ -2847,6 +2848,24 @@ static bool has_zero_flush_volume_for_used_filaments(const std::vector<T> &fv_ma
 size_t get_extruder_index(const GCodeConfig& config, unsigned int filament_id);
 
 double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer);
+// 0-based extruder printing the 1-based filament_id, as nozzle_diameter_for_filament() resolves it.
+size_t extruder_index_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer);
+// Line width of a feature printed with the 1-based filament_id: the extruder's extruder_line_width
+// (a percentage of its nozzle) when set, otherwise the configured process width.
+ConfigOptionFloatOrPercent extruder_line_width_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer,
+                                                            const ConfigOptionFloatOrPercent& configured);
+
+// Values that suit a nozzle of the given diameter on a toolchanger head, used to fill an
+// extruder's settings when its nozzle changes.
+struct RecommendedNozzleSettings
+{
+    double line_width_percent;
+    double speed_factor_percent;
+    double min_layer_height;
+    double max_layer_height;
+    double toolchange_restart_extra;
+};
+RecommendedNozzleSettings recommended_nozzle_settings(double nozzle_diameter);
 // Height-range modifier: layer Z inside [min, max), matching slice_volume band selection.
 inline bool layer_z_in_height_range(double z, const std::pair<coordf_t, coordf_t> &layer_height_range)
 {

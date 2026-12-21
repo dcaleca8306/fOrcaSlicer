@@ -6452,6 +6452,42 @@ void TabPrinter::change_extruders_count(size_t extruders_count)
         update_all_extruder_variants();
 }
 
+void TabPrinter::offer_nozzle_settings(size_t extruder_idx, double nozzle_diameter)
+{
+    if (nozzle_diameter <= 0.)
+        return;
+    const RecommendedNozzleSettings rec = recommended_nozzle_settings(nozzle_diameter);
+    auto fmt = [](double v, int decimals) {
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%.*f", decimals, v);
+        return std::string(buf);
+    };
+    const wxString msg = format_wxstr(
+        // TRN: %1% is a nozzle diameter in mm, %2% an extruder number, the others are the values that will be set.
+        _L("Fill in the recommended settings for a %1% mm nozzle on extruder %2%?\n\n"
+           "Line width: %3%%%\nSpeed factor: %4%%%\nLayer height: %5% to %6% mm\n"
+           "Extra length on restart (Toolchange): %7% mm"),
+        fmt(nozzle_diameter, 2), int(extruder_idx + 1), fmt(rec.line_width_percent, 0), fmt(rec.speed_factor_percent, 0),
+        fmt(rec.min_layer_height, 2), fmt(rec.max_layer_height, 2), fmt(rec.toolchange_restart_extra, 2));
+    MessageDialog dialog(parent(), msg, _L("Nozzle settings"), wxICON_QUESTION | wxYES_NO);
+    if (dialog.ShowModal() != wxID_YES)
+        return;
+
+    DynamicPrintConfig new_conf = *m_config;
+    auto set_at = [&new_conf, extruder_idx](const char *key, double value) {
+        if (auto *opt = new_conf.option<ConfigOptionFloats>(key); opt != nullptr && extruder_idx < opt->values.size())
+            opt->values[extruder_idx] = value;
+        else if (auto *opt = new_conf.option<ConfigOptionPercents>(key); opt != nullptr && extruder_idx < opt->values.size())
+            opt->values[extruder_idx] = value;
+    };
+    set_at("extruder_line_width", rec.line_width_percent);
+    set_at("extruder_speed_factor", rec.speed_factor_percent);
+    set_at("min_layer_height", rec.min_layer_height);
+    set_at("max_layer_height", rec.max_layer_height);
+    set_at("retract_restart_extra_toolchange", rec.toolchange_restart_extra);
+    load_config(new_conf);
+}
+
 void TabPrinter::append_option_line(ConfigOptionsGroupShp optgroup, const std::string opt_key, const std::string& label_path)
 {
     auto option = optgroup->get_option(opt_key, 0);
@@ -6888,6 +6924,8 @@ if (is_marlin_flavor)
                         load_config(new_conf);
                     }
                 }
+                else if (!is_SEMM && m_extruders_count > 1 && boost::starts_with(opt_key, "nozzle_diameter"))
+                    offer_nozzle_settings(extruder_idx, boost::any_cast<double>(value));
 
                 update_dirty();
                 on_value_change(opt_key, value);
@@ -6898,7 +6936,8 @@ if (is_marlin_flavor)
             optgroup->append_single_option_line("min_layer_height", "printer_extruder_basic_information#extruder-layer-height-limits", extruder_idx);
             optgroup->append_single_option_line("max_layer_height", "printer_extruder_basic_information#extruder-layer-height-limits", extruder_idx);
 
-            optgroup = page->new_optgroup(L("Speed"), L"param_speed");
+            optgroup = page->new_optgroup(L("Nozzle tuning"), L"param_speed");
+            optgroup->append_single_option_line("extruder_line_width", "", extruder_idx);
             optgroup->append_single_option_line("extruder_speed_factor", "", extruder_idx);
 
             optgroup = page->new_optgroup(L("Position"), L"param_position");

@@ -4141,3 +4141,77 @@ TEST_CASE("A print reports the Bambu flag of the machine it was given", "[Print]
     CHECK(print.is_BBL_printer());
     CHECK(print.machine().is_bambu());
 }
+
+namespace {
+
+// Warnings that validate() reports under `opt_key` for a cube whose walls print on extruder 2 of a two-head toolchanger.
+std::vector<std::string> toolchanger_warnings(std::initializer_list<ConfigBase::SetDeserializeItem> extra, const std::string &opt_key)
+{
+    DynamicPrintConfig config = Test::multifilament_config(2, {
+        {"nozzle_diameter", "0.4,0.4"},
+        {"printer_extruder_id", "1,2"},
+        {"printer_extruder_variant", "Direct Drive Standard,Direct Drive Standard"},
+        {"extruder_printable_height", "0,0"},
+        {"filament_self_index", "1,2"},
+        {"single_extruder_multi_material", 0},
+        {"enable_prime_tower", 0},
+        {"layer_height", 0.2},
+        {"outer_wall_filament_id", 2},
+        {"inner_wall_filament_id", 2},
+    });
+    config.set_deserialize_strict(extra);
+    Test::size_flush_to_nozzles(config);
+    Print print;
+    Model model;
+    Test::init_print({Test::cube(20)}, print, model, config);
+    std::vector<StringObjectException> warnings;
+    const StringObjectException error = print.validate(&warnings);
+    INFO(error.string);
+    REQUIRE(error.string.empty());
+    std::vector<std::string> texts;
+    for (const StringObjectException &warning : warnings)
+        if (warning.opt_key == opt_key)
+            texts.push_back(warning.string);
+    return texts;
+}
+
+} // namespace
+
+TEST_CASE("A toolchanger head that restarts short of filament after a tool change is reported", "[Print]")
+{
+    const auto [restart_extra, warned] = GENERATE(table<std::string, bool>({{"0,0", false}, {"0.4,0.4", false}, {"0,-0.8", true}}));
+    INFO(restart_extra);
+    CHECK(toolchanger_warnings({{"retract_restart_extra_toolchange", restart_extra}}, "retract_restart_extra_toolchange").empty() != warned);
+}
+
+TEST_CASE("Line widths in mm are reported when the heads carry different nozzles", "[Print]")
+{
+    const auto [nozzles, outer_wall_width, extruder_line_width, warned] = GENERATE(table<std::string, std::string, std::string, bool>({
+        {"0.4,0.4", "0.42", "0%,0%", false},    // same nozzles: mm widths fit both
+        {"0.4,0.6", "0.42", "0%,0%", true},     // mixed nozzles, mm widths
+        {"0.4,0.6", "105%", "0%,0%", false},    // widths that follow the nozzle
+        {"0.4,0.6", "0.42", "105%,105%", false}, // each head sets its own width
+    }));
+    INFO(nozzles << " " << outer_wall_width << " " << extruder_line_width);
+    // Every other process width follows the nozzle, so only the outer wall width decides.
+    const std::vector<std::string> warnings = toolchanger_warnings({
+        {"nozzle_diameter", nozzles},
+        {"line_width", "0"},
+        {"support_line_width", "0"},
+        {"inner_wall_line_width", "0"},
+        {"sparse_infill_line_width", "0"},
+        {"internal_solid_infill_line_width", "0"},
+        {"top_surface_line_width", "0"},
+        {"outer_wall_line_width", outer_wall_width},
+        {"extruder_line_width", extruder_line_width},
+    }, "extruder_line_width");
+    CHECK(warnings.empty() != warned);
+}
+
+TEST_CASE("A layer height above a toolchanger head's limit is reported", "[Print]")
+{
+    const auto [layer_height, warned] = GENERATE(table<double, bool>({{0.2, false}, {0.24, true}}));
+    INFO(layer_height);
+    CHECK(toolchanger_warnings({{"nozzle_diameter", "0.4,0.25"}, {"max_layer_height", "0.28,0.2"}, {"layer_height", layer_height}},
+                               "layer_height").empty() != warned);
+}

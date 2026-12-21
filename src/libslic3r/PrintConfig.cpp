@@ -145,13 +145,41 @@ size_t get_extruder_index(const GCodeConfig& config, unsigned int filament_id)
     return 0;
 }
 
-double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer)
+size_t extruder_index_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer)
 {
     int extruder = filament_id;
     if (is_bbl_printer && config.nozzle_diameter.size() > 1 &&
         filament_id >= 1 && static_cast<size_t>(filament_id - 1) < config.filament_map.size())
         extruder = config.filament_map.get_at(filament_id - 1);
-    return config.nozzle_diameter.get_at(extruder - 1);
+    // filament_id 0 ("current extruder") underflows here; get_at() then falls back to the first extruder.
+    return size_t(extruder - 1);
+}
+
+double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer)
+{
+    return config.nozzle_diameter.get_at(extruder_index_for_filament(config, filament_id, is_bbl_printer));
+}
+
+ConfigOptionFloatOrPercent extruder_line_width_for_filament(const PrintConfig& config, int filament_id, bool is_bbl_printer,
+                                                            const ConfigOptionFloatOrPercent& configured)
+{
+    const double percent = config.extruder_line_width.get_at(extruder_index_for_filament(config, filament_id, is_bbl_printer));
+    return percent > 0. ? ConfigOptionFloatOrPercent(percent, true) : configured;
+}
+
+RecommendedNozzleSettings recommended_nozzle_settings(double d)
+{
+    auto round_to = [](double v, double step) { return std::round(v / step) * step; };
+    RecommendedNozzleSettings s;
+    // Fine nozzles need a slightly wider line to bond, and run slower for detail; large nozzles
+    // hit the hotend's melt rate first, so they are slowed down a little.
+    s.line_width_percent       = d < 0.3 ? 110. : 105.;
+    s.speed_factor_percent     = d < 0.3 ? 70. : d <= 0.6 + EPSILON ? 100. : 80.;
+    s.min_layer_height         = std::max(0.04, round_to(0.2 * d, 0.01));
+    s.max_layer_height         = round_to(0.75 * d, 0.01);
+    // Re-prime a head that has sat parked with about one nozzle diameter of filament.
+    s.toolchange_restart_extra = round_to(d, 0.05);
+    return s;
 }
 
 ConfigOptionInts effective_physical_extruder_map(const ConfigOptionInts* explicit_pem, int nozzle_count)
@@ -6079,6 +6107,20 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloats { 0. });
 
+    def = this->add("extruder_line_width", coPercents);
+    def->label = L("Line width");
+    def->full_label = L("Extruder line width");
+    def->tooltip = L("Line width of every feature printed by this extruder (walls, infill, supports, support interfaces), "
+                     "as a percentage of this extruder's nozzle diameter. It replaces the line widths of the process "
+                     "for these features, so a head prints with widths that suit its own nozzle whatever the process "
+                     "was tuned for. The first layer keeps the process's first layer line width. "
+                     "0 uses the line widths of the process.");
+    def->sidetext = "%";
+    def->min = 0;
+    def->max = 300;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercents { 0 });
+
     def = this->add("extruder_speed_factor", coPercents);
     def->label = L("Speed factor");
     def->full_label = L("Extruder speed factor");
@@ -9469,6 +9511,7 @@ void PrintConfigDef::init_extruder_option_keys()
         "deretraction_speed",
         "extruder_colour",
         "extruder_offset",
+        "extruder_line_width",
         "extruder_printable_height",
         "extruder_speed_factor",
         "extruder_type",
@@ -10726,6 +10769,7 @@ std::set<std::string> printer_extruder_options = {
     "min_layer_height",
     "max_layer_height",
     "extruder_speed_factor",
+    "extruder_line_width",
     "extruder_max_nozzle_count"     // Per-extruder max (sub-)nozzle count
 };
 

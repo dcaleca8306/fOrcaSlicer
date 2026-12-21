@@ -54,7 +54,12 @@ Flow PrintRegion::flow(const PrintObject &object, FlowRole role, double layer_he
 
     if (config_width.value == 0)
         config_width = object.config().line_width;
-    
+
+    // A per-extruder line width replaces the process width, except on the first layer.
+    const bool uses_first_layer_width = first_layer && print_config.initial_layer_line_width.value > 0;
+    if (! uses_first_layer_width)
+        config_width = extruder_line_width_for_filament(print_config, this->extruder(role), object.print()->is_BBL_printer(), config_width);
+
     // Get the configured nozzle_diameter for the extruder associated to the flow role requested.
     // Here this->extruder(role) - 1 may underflow to MAX_INT, but then the get_at() will follback to zero'th element, so everything is all right.
     auto nozzle_diameter = float(nozzle_diameter_for_filament(print_config, this->extruder(role), object.print()->is_BBL_printer()));

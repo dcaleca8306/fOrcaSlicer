@@ -877,6 +877,9 @@ class TabPrinter : public Tab
 {
 private:
 	void		append_option_line(ConfigOptionsGroupShp optgroup, const std::string opt_key, const std::string& label_path = "");
+	// Toolchangers: after an extruder's nozzle diameter changes, offer to fill that extruder's
+	// line width, speed factor, layer height limits and toolchange priming for the new nozzle.
+	void        offer_nozzle_settings(size_t extruder_idx, double nozzle_diameter);
 	void        update_input_shaper_menu(GCodeFlavor flavor);
 
 	// R8: track the belt->non-belt transition so update_fff() only clears the belt-derived
