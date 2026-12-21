@@ -6107,6 +6107,14 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloats { 0. });
 
+    def = this->add("auto_nozzle_settings", coBool);
+    def->label = L("Fill in settings when a nozzle changes");
+    def->tooltip = L("When an extruder's nozzle diameter is changed, set that extruder's line width, speed factor, "
+                     "layer height limits and extra length on restart after a tool change to values that suit the new nozzle. "
+                     "For toolchangers whose heads carry different nozzle sizes.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
     def = this->add("extruder_line_width", coPercents);
     def->label = L("Line width");
     def->full_label = L("Extruder line width");

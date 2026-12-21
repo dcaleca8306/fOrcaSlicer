@@ -445,6 +445,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         // Which printer asset packs and printer plugins the printer preset uses: no influence on slicing.
         "printer_asset_plugins",
         "printer_plugins",
+        // Only drives the printer tab's filling of an extruder's settings when its nozzle changes.
+        "auto_nozzle_settings",
     };
     static const std::unordered_set<std::string> steps_exclusion_geometry = {
         "bed_exclude_area",

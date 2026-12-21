@@ -8,7 +8,7 @@
 	"printer_settings_id": "Flashforge Creator 5 Pro Mixed nozzles",
 	"printer_model": "Flashforge Creator 5 Pro",
 	"printer_variant": "0.4+0.4+0.4+0.25",
-	"printer_notes": "Mixed nozzle sizes, one per toolhead. Under Printer settings > Extruder 1-4, set each toolhead's nozzle diameter: Orca then offers to fill in that head's line width, speed factor, layer height limits and toolchange priming. Each head prints every feature it is given (walls, infill, supports) with its own line width.",
+	"printer_notes": "Mixed nozzle sizes, one per toolhead. Under Printer settings > Extruder 1-4, set each toolhead's nozzle diameter: with \"Fill in settings when a nozzle changes\" on, Orca sets that head's line width, speed factor, layer height limits and toolchange priming to suit it. Each head prints every feature it is given (walls, infill, supports) with its own line width.",
 	"nozzle_diameter": [
 		"0.4",
 		"0.4",
@@ -27,6 +27,7 @@
 		"0.08",
 		"0.05"
 	],
+	"auto_nozzle_settings": "1",
 	"extruder_speed_factor": [
 		"100%",
 		"100%",
