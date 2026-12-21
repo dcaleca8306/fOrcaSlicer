@@ -4158,6 +4158,7 @@ std::vector<std::string> toolchanger_warnings(std::initializer_list<ConfigBase::
         {"layer_height", 0.2},
         {"outer_wall_filament_id", 2},
         {"inner_wall_filament_id", 2},
+        {"layer_change_gcode", "G92 E0\n"}, // validate() requires the relative-E reset
     });
     config.set_deserialize_strict(extra);
     Test::size_flush_to_nozzles(config);
