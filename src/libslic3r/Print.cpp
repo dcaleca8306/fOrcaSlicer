@@ -2243,8 +2243,11 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 
     // Toolchanger checks: settings that are easy to get wrong when the heads carry different nozzles.
     if (extruders.size() > 1 && ! m_config.single_extruder_multi_material.value) {
-        for (unsigned int extruder : extruders)
-            if (m_config.retract_restart_extra_toolchange.get_at(extruder) < 0.) {
+        // The retraction values are laid out per filament column by now (see Extruder::retract_restart_extra_toolchange()),
+        // so any negative column is one the G-code can use.
+        const std::vector<double> &restart_extra = m_config.retract_restart_extra_toolchange.values;
+        for (size_t extruder = 0; extruder < restart_extra.size(); ++extruder)
+            if (restart_extra[extruder] < 0.) {
                 warn((boost::format(L("Extruder %1% has a negative \"Extra length on restart (Toolchange)\", so it starts printing short "
                                  "of filament after every tool change. This often under-extrudes the first lines after a swap. "
                                  "Set it to 0 or more in Printer settings > Extruder %1%.")) % (extruder + 1)).str(),

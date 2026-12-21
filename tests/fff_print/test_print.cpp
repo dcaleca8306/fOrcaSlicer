@@ -4180,7 +4180,7 @@ std::vector<std::string> toolchanger_warnings(std::initializer_list<ConfigBase::
 
 TEST_CASE("A toolchanger head that restarts short of filament after a tool change is reported", "[Print]")
 {
-    const auto [restart_extra, warned] = GENERATE(table<std::string, bool>({{"0,0", false}, {"0.4,0.4", false}, {"0,-0.8", true}}));
+    const auto [restart_extra, warned] = GENERATE(table<std::string, bool>({{"0,0", false}, {"0.4,0.4", false}, {"-0.8,-0.8", true}}));
     INFO(restart_extra);
     CHECK(toolchanger_warnings({{"retract_restart_extra_toolchange", restart_extra}}, "retract_restart_extra_toolchange").empty() != warned);
 }
